@@ -1,0 +1,46 @@
+from fastapi import FastAPI, Depends
+from sqlalchemy.orm import Session
+from database import SessionLocal, engine
+import models, schemas
+
+models.Base.metadata.create_all(bind=engine)
+
+app = FastAPI(title="FlyInspect API")
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+@app.post("/api/request")
+def create_request(data: schemas.RequestCreate, db: Session = Depends(get_db)):
+    req = models.Request(
+        object_name=data.objectName,
+        object_type=data.objectType,
+        address=data.address,
+        area=data.area,
+        goal=data.goal,
+        urgency=data.urgency,
+        notes=data.notes,
+        contact_name=data.contactName,
+        contact=data.contact
+    )
+    db.add(req)
+    db.commit()
+    db.refresh(req)
+
+    print("НОВАЯ ЗАЯВКА:", req.object_name, req.contact)
+
+    return {"status": "ok", "id": req.id}
+
+@app.get("/api/requests")
+def list_requests(db: Session = Depends(get_db)):
+    return db.query(models.Request).order_by(models.Request.created_at.desc()).all()
+import os
+import uvicorn
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 8000))
+    uvicorn.run("main:app", host="0.0.0.0", port=port)
