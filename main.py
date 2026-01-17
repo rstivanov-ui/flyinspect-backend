@@ -6,6 +6,7 @@ import models, schemas
 models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="FlyInspect API")
+
 from fastapi.middleware.cors import CORSMiddleware
 
 app.add_middleware(
@@ -46,11 +47,29 @@ def create_request(data: schemas.RequestCreate, db: Session = Depends(get_db)):
 
 @app.get("/api/requests")
 def list_requests(db: Session = Depends(get_db)):
-    return db.query(models.Request).order_by(models.Request.created_at.desc()).all()
+    rows = db.query(models.Request).order_by(models.Request.created_at.desc()).all()
+    return [
+        {
+            "id": r.id,
+            "created_at": getattr(r, "created_at", None),
+            "objectName": r.object_name,
+            "objectType": r.object_type,
+            "address": r.address,
+            "area": r.area,
+            "goal": r.goal,
+            "urgency": r.urgency,
+            "notes": r.notes,
+            "contactName": r.contact_name,
+            "contact": r.contact,
+        }
+        for r in rows
+    ]
+
 import os
 import uvicorn
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
     uvicorn.run("main:app", host="0.0.0.0", port=port)
+
 
